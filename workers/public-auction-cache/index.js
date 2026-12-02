@@ -5,6 +5,7 @@ import { readInvalidation, verifyInvalidation, validRevision } from './invalidat
 import { cacheFailure, cacheErrorBody, originFailureCode, safeCacheCode } from './errors.js';
 
 const FRESH_MS = 30000;
+const GAME_ONLINE_TTL_MS = 60000;
 const MAX_AGE_MS = 300000;
 // Display-only counts refresh on demand, at most once per batch per 5 minutes.
 const BOOKMARK_TTL_MS = 5 * 60 * 1000;
@@ -91,6 +92,22 @@ export class PublicAuctionCache {
     }
 
     async readOrigin(request) {
+        if (request.view === 'game-online') {
+            let response, result;
+            try {
+                response = await fetch('https://maincloud.spacetimedb.com/v1/database/legacy-of-ages/route/online-count', {
+                    cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5000),
+                });
+            } catch (error) {
+                throw unavailable(['TimeoutError', 'AbortError'].includes(error?.name) ? 'CACHE_ORIGIN_TIMEOUT' : 'CACHE_ORIGIN_ERROR');
+            }
+            if (!response.ok) throw unavailable(originFailureCode(response.status));
+            try { result = await response.json(); }
+            catch { throw unavailable('CACHE_INVALID_RESPONSE'); }
+            if (!Number.isSafeInteger(result?.count) || result.count < 0) throw unavailable('CACHE_INVALID_RESPONSE');
+            return { count: result.count };
+        }
+
         let base;
         try { base = new URL(this.env.SUPABASE_URL); }
         catch { throw unavailable('CACHE_CONFIG_URL'); }
@@ -356,6 +373,26 @@ export class PublicAuctionCache {
             'X-Khub-Snapshot-Age': String(Math.floor(elapsed / 1000)), 'X-Content-Type-Options': 'nosniff' } });
     }
 
+    async readGameOnline(key, query, entry, age) {
+        let state = 'HIT';
+        const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+        if (age >= GAME_ONLINE_TTL_MS) {
+            try {
+                entry = await this.refresh(key, query);
+                state = 'MISS';
+            } catch {
+                if (!entry || Date.now() - entry.storedAt > MAX_AGE_MS) {
+                    return Response.json({ error: 'Presence unavailable' }, {
+                        status: 503, headers: { ...headers, 'Retry-After': '30' },
+                    });
+                }
+                state = 'STALE';
+            }
+        }
+        return Response.json(entry.data, { headers: { ...headers, 'X-Khub-Cache': state,
+            'X-Khub-Snapshot-Age': String(Math.floor(Math.max(0, Date.now() - entry.storedAt) / 1000)) } });
+    }
+
     async fetch(request) {
         if (request.method === 'POST' && new URL(request.url).pathname === '/invalidate') return this.invalidate(request);
         if (request.method !== 'GET') return new Response('Method not allowed', { status: 405, headers: { 'Cache-Control': 'no-store', Allow: 'GET' } });
@@ -365,6 +402,7 @@ export class PublicAuctionCache {
         const key = JSON.stringify(query);
         let entry = this.entries.get(key);
         const age = entry ? Date.now() - entry.storedAt : Infinity;
+        if (query.view === 'game-online') return this.readGameOnline(key, query, entry, age);
         const detail = query.view.startsWith('detail-') || ['featured', 'bookmarks', 'commitment'].includes(query.view);
         const ttl = query.view === 'commitment' ? 5000 : query.view === 'bookmarks' ? BOOKMARK_TTL_MS : query.view === 'detail-live' ? 2000 : query.view === 'featured' ? 30000 : 300000;
         const dirty = query.view !== 'bookmarks' && entry && this.changed(query, entry.revision || '0');

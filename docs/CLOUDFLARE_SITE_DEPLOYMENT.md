@@ -207,3 +207,17 @@ never use a service-role key there. `--keep-vars` preserves runtime variables.
 To disable frontend shared reads, set build variable `VITE_SHARED_AUCTION_CACHE=false`
 and rebuild/redeploy the website. Installed RPCs/ledger data remain; do not delete
 financial state as a cache rollback. Disabling notifications alone is described above.
+
+### MMO presence cache
+
+`GET /api/game-online` uses the existing `PUBLIC_AUCTION_CACHE` binding with the
+dedicated `game-online-v1` object. Visible browsers still poll every 60 seconds.
+The object caches `{ count }` for 60 seconds and shares a single on-demand
+refresh across concurrent visitors. On refresh failure it can serve the last
+good count up to five minutes old. After that it returns 503 with
+`Retry-After: 30`. No background refresh runs.
+
+Deploy the cache Worker before the site Worker. Request `/api/game-online` twice
+within 60 seconds and compare `X-Khub-Cache` (a cold `MISS` followed by `HIT`)
+and `X-Khub-Snapshot-Age`. `STALE` indicates a failed refresh with a usable
+last good count.

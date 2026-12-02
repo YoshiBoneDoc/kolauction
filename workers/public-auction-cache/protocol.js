@@ -31,6 +31,10 @@ export function publicRequest(url) {
         if (query.size !== 1 || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id || '')) throw new Error('Invalid commitment ID.');
         return { view: 'commitment', id: id.toLowerCase() };
     }
+    if (parsed.pathname === '/game-online') {
+        if (query.size) throw new Error('Game presence does not accept filters.');
+        return { view: 'game-online' };
+    }
     if (parsed.pathname === '/public-banner') {
         if (query.size) throw new Error('Banner does not accept filters.');
         return { view: 'banner' };
