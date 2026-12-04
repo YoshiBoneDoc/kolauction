@@ -7,10 +7,15 @@ not activated merely by adding the files.
 
 ## Rules and scope
 
-- One eligible item type per listing; its listed quantity must have at least
-  **40,000,000 Meat total market value** at creation. The server uses the existing
-  catalog and market-price ledger, rejecting missing/unavailable quotes, future
-  timestamps and quotes observed or checked more than 26 hours ago.
+- One eligible item type per listing. When the market ledger has an available
+  quote, the listed quantity must have at least **40,000,000 Meat total market
+  value** at creation. The server rejects available quotes with future timestamps
+  or quotes observed or checked more than 26 hours ago.
+- [Migration 300](../supabase/migrations/queue/202612040300_barter_listings_without_market_price.sql:1)
+  allows listings with missing or unavailable quotes. The host can set an
+  optional minimum offer within the existing Meat limits. The listing's market
+  estimate is empty in this case. Apply after 299 and deploy the website to update
+  the form and help text. Items included in bidder offers still need fresh quotes.
 - Direct only. An optional minimum offer value is fixed at creation. A submitted
   offer must **exceed** that minimum, if set. It need not exceed the currently
   accepted offer. An offer must contain positive Meat or item value, with up to

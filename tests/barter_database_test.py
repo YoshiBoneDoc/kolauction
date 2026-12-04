@@ -160,6 +160,23 @@ with tempfile.TemporaryDirectory(prefix='khub-bot-only-expiration-',dir='/tmp') 
         call(f"select public.submit_barter_offer('{aid}',1000,'[]','{uuid4()}');",error='own barter')
         sql("update khub_bot.market_prices set checked_at=now()-interval '27 hours',observed_at=now()-interval '27 hours' where item_id=2;")
         call(f"select public.create_barter_auction(2,2,null,24,null,'{uuid4()}');",error='fresh market')
+        # B-1090: both missing quotes and unavailable quotes allow publication.
+        sql("delete from khub_bot.market_prices where item_id=924;")
+        unpriced=call(f"select public.create_barter_auction(924,1,15000000000,24,null,'{uuid4()}');")
+        detail=json.loads(call(f"select public.read_barter_detail('{unpriced}');"))
+        assert detail['marketValue'] is None and detail['minimumValue']==15000000000
+        call(f"select public.submit_barter_offer('{unpriced}',15000000000,'[]','{uuid4()}');",uid=buyer,error='exceed')
+        call(f"select public.submit_barter_offer('{unpriced}',16000000000,'[]','{uuid4()}');",uid=buyer)
+        call(f"select public.create_barter_auction(924,0,null,24,null,'{uuid4()}');",error='Invalid item quantity')
+        sql("insert into khub_bot.market_prices(item_id,price_meat,observed_at,checked_at,available) values(924,1000000,now(),now(),false);")
+        listing={'auctionKind':'barter','itemId':924,'quantity':1,'auctionTime':24,
+            'requestId':str(uuid4()),'hostMessage':'Offers welcome'}
+        with_message=call('select public.create_listing_with_message('+lit(json.dumps(listing))+');')
+        assert sql(f"select market_value is null and minimum_value is null and host_message='Offers welcome' from khub_bot.barter_auctions where id='{with_message}';")=='t'
+        call(f"""select public.submit_barter_offer('{with_message}',0,'[{{"id":924,"quantity":1}}]','{uuid4()}');""",
+            uid=buyer,error='fresh market')
+        sql(f"delete from khub_bot.barter_auctions where id='{with_message}';")
+        sql(f"delete from khub_bot.barter_offers where auction_id='{unpriced}';delete from khub_bot.barter_auctions where id='{unpriced}';")
         call("select * from khub_bot.barter_offers;",uid=buyer,error='permission denied')
         # Visibility, restriction and bounded sorted paging use the real public RPCs.
         sql("update khub_bot.market_prices set checked_at=now(),observed_at=now() where item_id=2;")

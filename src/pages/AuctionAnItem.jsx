@@ -454,7 +454,7 @@ export default function AuctionAnItem() {
                             aria-describedby={`bundle-title-help${bundleTitleConflict ? ' listing-error' : ''}`} className={fieldClass} />
                         <p id="bundle-title-help" className="-mt-2 mb-4 text-xs text-gray-600">Leave blank for an automatic title. Up to {MAX_BUNDLE_TITLE_LENGTH} characters.</p>
                     </>}
-                    {isBarter && <p className="mb-2 text-xs text-gray-600">Trade items for items and/or Meat. Required min value: 40m Meat</p>}
+                    {isBarter && <p className="mb-2 text-xs text-gray-600">Trade items for items and/or Meat. If a market price is available, the listing must be worth at least 40m Meat.</p>}
                     <div className="auction-create-form barter-offer-item-editor">
                     <div className="auction-item-quantity-grid"><div className="auction-item-search-field">
                     <label htmlFor="listing-item-search" className="mb-2 block text-sm font-bold">Item</label>
