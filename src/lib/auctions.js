@@ -276,6 +276,12 @@ export function createAuctionService(client, { publicReader = null, readDeadline
             const { error } = await requireClient().rpc('confirm_auction_trade', { p_auction_id: auctionId });
             if (error) throw databaseError(error);
         },
+        async adminCompleteTrade(auctionId, reason) {
+            const { error } = await requireClient().rpc('admin_complete_direct_trade', {
+                p_auction_id: auctionId, p_reason: reason,
+            });
+            if (error) throw databaseError(error);
+        },
         async rateTrade(auctionId, rating) {
             if (![1, -1].includes(rating)) throw new Error('Choose thumbs up or thumbs down.');
             const { error } = await requireClient().rpc('rate_trade_partner', { p_auction_id: auctionId, p_rating: rating });

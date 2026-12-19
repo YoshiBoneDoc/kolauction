@@ -48,6 +48,8 @@ with tempfile.TemporaryDirectory(prefix='khub-bot-only-expiration-',dir='/tmp') 
             create table auth.identities(id uuid primary key,provider_id text,user_id uuid references auth.users(id) on delete cascade,
                 identity_data jsonb,provider text,created_at timestamptz,updated_at timestamptz);
             create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id) on delete cascade);
+            create table auth.mfa_amr_claims(id uuid primary key,session_id uuid references auth.sessions(id),
+                authentication_method text,created_at timestamptz,updated_at timestamptz);
             create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
             grant usage on schema public,auth to anon,authenticated,service_role;
             grant execute on function auth.uid() to anon,authenticated;
@@ -59,6 +61,8 @@ with tempfile.TemporaryDirectory(prefix='khub-bot-only-expiration-',dir='/tmp') 
                 upgrade_transfer=str(uuid4());upgrade_attempt=str(uuid4())
                 sql("insert into khub_bot.closet_transfers(id,dedupe_key,source,meat,state,attempt,before_state) values('"+upgrade_transfer+"','soft-upgrade-fixture','sale_fee',700,'unknown','"+upgrade_attempt+"','{\"inventory\":\"9000\",\"closet\":\"1000\"}');")
                 sql("insert into khub_bot.closet_recovery_attempts(attempt,transfer_id,legacy,before_state,state,deadline,reason) values('"+upgrade_attempt+"','"+upgrade_transfer+"',true,'{\"inventory\":\"9000\",\"closet\":\"1000\"}','review',clock_timestamp()-interval '1 hour','Historical attempt has no durable submission fence; elapsed time cannot authorize replay.');")
+            if '265_leaderboard_alt' in migration.name:
+                sql("set session_replication_role=replica;insert into public.profiles(id,khub_username,kol_player_id,kol_player_name,kol_verified_at) values('00000000-0000-0000-0000-000000000099','FixtureAlt',99999999,'Anrath1',now());set session_replication_role=origin;")
             sql(migration.read_text())
             if migration.name.startswith('202610290144_'):
                 assert sql("select state='watching' and soft_retry_window_started_at is not null and deadline>clock_timestamp() from khub_bot.closet_recovery_attempts where attempt='"+upgrade_attempt+"';")=='t'
@@ -209,6 +213,24 @@ with tempfile.TemporaryDirectory(prefix='khub-bot-only-expiration-',dir='/tmp') 
             if complete:
                 sql(f"update public.auctions set status='completed',winner_id='{buyer}',winner_username='fixture',final_price=1,seller_confirmed_at=now(),buyer_confirmed_at=now(),completed_at=now() where id='{sale}';")
             return sale
+        direct = create(escrow=False, buyout=500)
+        call(f"select public.purchase_auction('{direct}');", buyer)
+        call(f"select public.confirm_auction_trade('{direct}');", seller)
+        sql(f"select public.submit_trade_query('{uuid4()}','{direct}','Both sides received the exchange.');", seller)
+        inbox = json.loads(call("select public.read_support_threads('trade','open',1);", owner))
+        assert next(t for t in inbox['threads'] if t['id'] == direct)['auction']['can_complete_direct_trade']
+        complete = f"select public.admin_complete_direct_trade('{direct}','Reviewed the completed exchange.');"
+        call(complete, buyer, error='Administrator access required')
+        before = row(direct)
+        call(complete, owner)
+        call(complete, owner)
+        after = row(direct)
+        assert after['status'] == 'completed' and after['completed_at']
+        assert after['seller_confirmed_at'] == before['seller_confirmed_at']
+        assert after['buyer_resolved_at'] and after['buyer_confirmed_at'] is None
+        assert sql(f"select count(*) from khub_bot.direct_trade_completions where auction_id='{direct}' and administrator_id='{owner}' and recorded_buyer_receipt and not recorded_seller_receipt;") == '1'
+        print('PASS: admin-only direct completion preserves a participant confirmation and records a neutral receipt exactly once')
+
         stack_sale(owner,3)
         stack_sale(owner,7)
         stack_sale(owner,100,complete=False)

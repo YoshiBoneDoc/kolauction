@@ -5,6 +5,7 @@ import { createBugReportService } from '../lib/bugReports';
 import { supabase } from '../lib/supabase';
 import { supportCategories, threadKey, threadRoleStatus, formatSupportTimestamp, supportTimeline } from '../lib/supportThreads';
 import TradeResponseBadge from './TradeResponseBadge';
+import AdminCompleteTrade from './AdminCompleteTrade';
 import AppealEvidence from './AppealEvidence';
 import AppealBanControls from './AppealBanControls';
 import { createAccountRestrictionService } from '../lib/accountRestrictions';
@@ -134,6 +135,7 @@ export default function SupportThread({ thread, expanded, onToggle, pending, onC
             </button>}
             <div className={`ml-auto shrink-0 text-right ${isAppeal ? 'w-32' : 'w-fit'}`}>
                 <time dateTime={thread.updated_at} className="block whitespace-nowrap text-xs leading-5 text-gray-500">{formatSupportTimestamp(thread.updated_at)}</time>
+                {auction && <Link to={`/auction/${auction.id}`} className="inline-flex min-h-9 items-center text-xs font-medium text-blue-700 underline">View auction #{auction.number || auction.id}</Link>}
                 <ChangeType thread={thread} pending={pending} onChange={onCategoryChange} />
                 {onDelete && <button type="button" disabled={pending} onClick={() => onDelete(thread)}
                     className="mt-1 min-h-9 border-0 bg-transparent px-2 py-1 text-xs text-red-700 underline disabled:opacity-50">{thread.poll ? 'Delete responses' : 'Delete conversation'}</button>}
@@ -146,7 +148,6 @@ export default function SupportThread({ thread, expanded, onToggle, pending, onC
                     <button type="button" onClick={() => setBanRevision(value => value + 1)} className="text-blue-700 underline">Retry ban history</button>
                 </div>)}
             {auction && <div className="space-y-3">
-                <div className="flex justify-end text-xs"><Link to={`/auction/${auction.id}`} className="text-blue-700 underline">View auction</Link></div>
                 <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">{['seller', 'buyer'].map(role => {
                     const heading = <h3 className="text-xs font-medium leading-4 text-gray-800"><span className="text-gray-500">{role === 'seller' ? 'Seller' : 'Buyer'}: </span>{auction[role]?.name || 'Unknown'}{auction[role]?.player_id && ` (#${auction[role].player_id})`}</h3>;
                     const ratings = thread.messages.filter(message => typeof message.negative_counted === 'boolean' && message.reporter_role === (role === 'seller' ? 'buyer' : 'seller'));
@@ -186,6 +187,9 @@ export default function SupportThread({ thread, expanded, onToggle, pending, onC
                 <p className={`whitespace-pre-wrap break-words text-sm ${isAppeal ? 'leading-5' : 'leading-6'} text-gray-800`}>{message.body}</p>
                 {message.has_evidence && <AppealEvidence reportId={message.id} />}
             </section>)}</div>
+            {thread.is_trade && auction?.can_complete_direct_trade &&
+                <AdminCompleteTrade auctionId={auction.id} disabled={pending} onCompleted={onUpdated} />}
+            {auction?.status === 'completed' && <p className="text-sm font-medium text-green-800">Trade complete</p>}
             <div className={`flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 ${isAppeal ? 'pt-3' : 'pt-4'}`}>
                 {(thread.status === 'open' || canReopen) && <button onClick={() => onStatusChange(thread)} disabled={pending} className="button-green rounded-md border border-green-200 bg-green-50 px-4 py-2 text-sm font-medium text-green-800 disabled:opacity-50">{pending ? 'Saving…' : thread.status === 'open' ? 'Mark resolved' : 'Reopen conversation'}</button>}
                 {auction && <details className="text-xs text-gray-500"><summary className="cursor-pointer">Internal reference</summary><p className="mt-1 break-all font-mono">{auction.id}</p></details>}

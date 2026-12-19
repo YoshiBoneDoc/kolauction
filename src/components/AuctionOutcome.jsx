@@ -16,6 +16,7 @@ import { tradeResponseStatus, tradeResponseSummary } from '../lib/tradeResponses
 import TradeResponseBadge from './TradeResponseBadge';
 import { canSendTradeQuery } from '../lib/tradeQueries';
 import TradeReportDismissals from './TradeReportDismissals';
+import AdminCompleteTrade from './AdminCompleteTrade';
 
 export default function AuctionOutcome({ auction, now }) {
     const { currentUser } = useContext(UserContext);
@@ -186,8 +187,11 @@ export default function AuctionOutcome({ auction, now }) {
                                 {!auction.ownTradeReport && <Link to={`/auction/${auction.id}/report-trade`} className="button-red inline-flex min-h-11 items-center rounded border px-4 py-2">Report Incomplete</Link>}
                             </div>
                     )}
+                    {auction.status === 'awaiting_trade' && auction.finalizedAt && result.hasWinner &&
+                        (!auction.auctionKind || auction.auctionKind === 'sell') && !auction.giveawayTitle &&
+                        <AdminCompleteTrade auctionId={auction.id} />}
                     {result.status === 'completed' && <div>
-                        <p>{auction.sellerResolvedAt || auction.buyerResolvedAt ? 'Both parties acknowledged completion of their in-game exchange' : 'Both parties confirmed their in-game exchange'}{auction.completedAt ? ` on ${new Date(auction.completedAt).toLocaleString()}` : ''}.</p>
+                        <p>{auction.sellerResolvedAt || auction.buyerResolvedAt ? 'Completion of the in-game exchange was recorded' : 'Both parties confirmed their in-game exchange'}{auction.completedAt ? ` on ${new Date(auction.completedAt).toLocaleString()}` : ''}.</p>
                         {(isSeller || isWinner) && (hasConfirmed || hasResolved || auction.ownTradeReport) && <TradeFeedback key={`${auction.id}:${currentUser.id}`} auctionId={auction.id} role={isSeller ? 'buyer' : 'seller'} rating={auction.ownFeedback} />}
                     </div>}
                 </div>

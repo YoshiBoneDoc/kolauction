@@ -11,11 +11,12 @@ const { outputFiles } = buildSync({ stdin: { contents: `
     import React from 'react';
     import { renderToStaticMarkup } from 'react-dom/server';
     import { StaticRouter } from 'react-router-dom';
+    import { UserContext } from './src/context/UserContext.jsx';
     import SupportThread from './src/components/SupportThread.jsx';
-    export function render(thread, expanded=false) {
-        return renderToStaticMarkup(<StaticRouter location="/admin/inbox"><SupportThread
+    export function render(thread, expanded=false, currentUser=null) {
+        return renderToStaticMarkup(<StaticRouter location="/admin/inbox"><UserContext.Provider value={{ currentUser }}><SupportThread
             thread={thread} expanded={expanded} onToggle={()=>{}} pending={false}
-            onCategoryChange={()=>{}} onStatusChange={()=>{}} onUpdated={()=>{}} /></StaticRouter>);
+            onCategoryChange={()=>{}} onStatusChange={()=>{}} onUpdated={()=>{}} /></UserContext.Provider></StaticRouter>);
     }`, resolveDir: fileURLToPath(new URL('../', import.meta.url)), loader: 'jsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
     define: { 'import.meta.env': '{}' },
@@ -71,6 +72,14 @@ test('ban events and appeal replies share newest-first ordering without truncati
     assert.equal(timeline[2].reason, reason);
     assert.equal(timeline[0].message_type, 'account_ban_event');
     assert.equal(appeal.messages.length, 1);
+});
+
+test('auction links are visible when collapsed and eligible trade completion is admin-only', () => {
+    const eligible = { ...thread, auction: { ...thread.auction, can_complete_direct_trade: true } };
+    assert.match(render(eligible), /href="\/auction\//);
+    assert.doesNotMatch(render(eligible, true), /Mark trade complete/);
+    assert.match(render(eligible, true, { isAdmin: true }), /Mark trade complete/);
+    assert.doesNotMatch(render(thread, true, { isAdmin: true }), /Mark trade complete/);
 });
 
 test('collapsed trade rows show item, participants and responses without message or delivery clutter', () => {

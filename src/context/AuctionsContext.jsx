@@ -171,6 +171,11 @@ export const AuctionsProvider = ({ children }) => {
         await refreshAfterAction();
     };
 
+    const adminCompleteTrade = async (auctionId, reason) => {
+        await storage.adminCompleteTrade(auctionId, reason);
+        await refreshAfterAction();
+    };
+
     const rateTrade = async (auctionId, rating) => {
         await storage.rateTrade(auctionId, rating);
         await refreshAfterAction();
@@ -213,7 +218,7 @@ export const AuctionsProvider = ({ children }) => {
     };
 
     return (
-        <AuctionsContext.Provider value={{ auctions, total, homeSections, siteTotals, priceBounds, seller, isLoading, isRefreshing, hasLoaded, publicDataDelayed, listingOrderDelayed, error, pendingTrades, pendingTotal, pendingUpdatedAt: pending.updatedAt, pendingExpanded, setPendingExpanded, pendingPage, setPendingPage, pendingError, pendingHasLoaded, addAuction, placeBid, purchaseAuction, confirmTrade, rateTrade, reserveBuyQuantity, cancelBuyReservation, cancelAuction, refreshAuctions }}>
+        <AuctionsContext.Provider value={{ auctions, total, homeSections, siteTotals, priceBounds, seller, isLoading, isRefreshing, hasLoaded, publicDataDelayed, listingOrderDelayed, error, pendingTrades, pendingTotal, pendingUpdatedAt: pending.updatedAt, pendingExpanded, setPendingExpanded, pendingPage, setPendingPage, pendingError, pendingHasLoaded, addAuction, placeBid, purchaseAuction, confirmTrade, adminCompleteTrade, rateTrade, reserveBuyQuantity, cancelBuyReservation, cancelAuction, refreshAuctions }}>
             {children}
         </AuctionsContext.Provider>
     );
